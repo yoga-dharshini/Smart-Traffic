@@ -327,9 +327,11 @@ def create_server_with_fallback(
 
 
 def main() -> None:
+    default_host = os.environ.get("HOST") or ("0.0.0.0" if "PORT" in os.environ else "127.0.0.1")
+    default_port = int(os.environ.get("PORT", "8000"))
     parser = argparse.ArgumentParser(description="Smart Traffic Signal Control and Monitoring System")
-    parser.add_argument("--host", default="127.0.0.1", help="Bind host (default: 127.0.0.1)")
-    parser.add_argument("--port", type=int, default=8000, help="Preferred bind port (default: 8000)")
+    parser.add_argument("--host", default=default_host, help=f"Bind host (default: {default_host})")
+    parser.add_argument("--port", type=int, default=default_port, help=f"Preferred bind port (default: {default_port})")
     args = parser.parse_args()
 
     server = create_server_with_fallback(host=args.host, preferred_port=args.port)
