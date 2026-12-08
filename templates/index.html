@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chennai Smart Traffic Signal Control and Monitoring System</title>
+  <link rel="stylesheet" href="/static/css/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="signal-logo" aria-hidden="true">
+        <span class="dot red"></span>
+        <span class="dot amber"></span>
+        <span class="dot green"></span>
+      </div>
+      <div>
+        <h1>Chennai Smart Traffic Signal Control &amp; Monitoring System</h1>
+        <p class="subtitle">Greater Chennai Arterial Digital Twin &bull; Left-Hand Traffic (LHT) Operations</p>
+      </div>
+    </div>
+
+    <div class="topbar-controls">
+      <div class="control-group">
+        <label for="preset-select">Chennai Scenario</label>
+        <select id="preset-select">
+          <option value="OFF_PEAK">Off-Peak (Midday)</option>
+          <option value="OMR_IT_MORNING" selected>OMR IT Morning Peak</option>
+          <option value="ANNA_SALAI_EVENING">Anna Salai Evening Rush</option>
+          <option value="MONSOON_SLOWDOWN">NE Monsoon Rain Slowdown</option>
+          <option value="FESTIVAL_WEEKEND">Festival / CMBT Surge</option>
+        </select>
+      </div>
+
+      <div class="control-group">
+        <label>Network Mode</label>
+        <div class="btn-group">
+          <button class="btn btn-sm" id="btn-all-adaptive" title="Switch all 4 Chennai junctions to Adaptive AI">All Adaptive</button>
+          <button class="btn btn-sm" id="btn-all-fixed" title="Switch all 4 Chennai junctions to Fixed-Time">All Fixed</button>
+        </div>
+      </div>
+
+      <div class="control-group">
+        <label>Sim Speed</label>
+        <div class="btn-group" id="speed-buttons">
+          <button class="btn btn-sm" data-speed="0.5">0.5x</button>
+          <button class="btn btn-sm active" data-speed="1">1x</button>
+          <button class="btn btn-sm" data-speed="2">2x</button>
+          <button class="btn btn-sm" data-speed="4">4x</button>
+        </div>
+      </div>
+
+      <button class="btn btn-outline" id="btn-monsoon" title="Toggle NE Monsoon rain speed impact">Monsoon: Clear</button>
+      <button class="btn btn-outline" id="btn-pause">Pause</button>
+      <a class="btn btn-outline" id="btn-export-csv" href="/api/export/csv" download>Export CSV</a>
+      <span class="status-pill connecting" id="conn-status">CONNECTING</span>
+    </div>
+  </header>
+
+  <section class="kpi-strip">
+    <div class="kpi-card">
+      <span class="kpi-label">Active Vehicles in Chennai Grid</span>
+      <strong class="kpi-value" id="kpi-vehicles">--</strong>
+      <span class="kpi-sub">2-Wheelers, Autos, Cars, MTC Buses &amp; Lorries</span>
+    </div>
+    <div class="kpi-card">
+      <span class="kpi-label">Total Queued Vehicles</span>
+      <strong class="kpi-value" id="kpi-queue">--</strong>
+      <span class="kpi-sub">Stopped at red approaches</span>
+    </div>
+    <div class="kpi-card">
+      <span class="kpi-label">Avg Network Wait Time</span>
+      <strong class="kpi-value" id="kpi-wait">--</strong>
+      <span class="kpi-sub">Real-time mean delay per vehicle</span>
+    </div>
+    <div class="kpi-card">
+      <span class="kpi-label">Network Throughput</span>
+      <strong class="kpi-value" id="kpi-throughput">--</strong>
+      <span class="kpi-sub" id="kpi-congestion">Congestion Index: --</span>
+    </div>
+  </section>
+
+  <main class="dashboard-grid">
+    <!-- Left Column: Intersection Network & Alerts -->
+    <aside class="panel-column">
+      <section class="panel">
+        <div class="panel-header">
+          <h2>Chennai Junctions</h2>
+          <span class="badge neutral">4 Nodes &bull; LHT</span>
+        </div>
+        <div class="intersection-list" id="intersection-list"></div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-header">
+          <h2>Active Alerts</h2>
+          <span class="badge neutral" id="alert-count-badge">0</span>
+        </div>
+        <div class="alerts-list" id="alerts-list">
+          <div class="empty-state">No active system alerts.</div>
+        </div>
+      </section>
+    </aside>
+
+    <!-- Center Column: Live Digital Twin & Analytics -->
+    <section class="panel-column center-column">
+      <section class="panel digital-twin-panel">
+        <div class="panel-header">
+          <div>
+            <h2 id="selected-title">CHN-01: Kathipara Junction (Guindy)</h2>
+            <span class="muted" id="selected-corridor">GST Rd &amp; Anna Salai / Inner Ring Rd</span>
+          </div>
+          <div class="phase-readout">
+            <span class="mode-badge" id="selected-mode">ADAPTIVE</span>
+            <span class="phase-pill" id="selected-phase">NS_GREEN</span>
+            <span class="countdown-box" id="selected-countdown">18.0s</span>
+          </div>
+        </div>
+
+        <div class="reason-banner" id="decision-reason">
+          Initializing adaptive controller reasoning...
+        </div>
+
+        <div class="canvas-wrapper">
+          <canvas id="intersection-canvas" width="700" height="520"></canvas>
+        </div>
+
+        <div class="approach-metrics-grid" id="approach-metrics-grid"></div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-header">
+          <h2>Real-Time Performance Telemetry</h2>
+          <div class="chart-legend">
+            <span><i class="legend-dot cyan"></i>Congestion (%)</span>
+            <span><i class="legend-dot amber"></i>Avg Wait (s)</span>
+            <span><i class="legend-dot green"></i>Throughput (veh/m)</span>
+          </div>
+        </div>
+        <div class="chart-wrapper">
+          <canvas id="telemetry-chart" width="680" height="190"></canvas>
+        </div>
+      </section>
+    </section>
+
+    <!-- Right Column: Signal Control, Emergency Preemption, Demand & Sensors -->
+    <aside class="panel-column">
+      <section class="panel">
+        <div class="panel-header">
+          <h2>Signal Controller</h2>
+          <span class="badge info" id="ctrl-node-id">CHN-01</span>
+        </div>
+
+        <div class="control-section">
+          <label class="section-label">Operating Mode</label>
+          <div class="mode-selector">
+            <button class="btn mode-btn" data-mode="ADAPTIVE">Adaptive AI</button>
+            <button class="btn mode-btn" data-mode="FIXED">Fixed-Time</button>
+            <button class="btn mode-btn" data-mode="MANUAL">Manual</button>
+          </div>
+        </div>
+
+        <div class="control-section">
+          <label class="section-label">Safe Manual Phase Override</label>
+          <div class="override-grid">
+            <button class="btn btn-override" data-phase="NS_GREEN">NS Green</button>
+            <button class="btn btn-override" data-phase="EW_GREEN">EW Green</button>
+            <button class="btn btn-override" data-phase="PED_SCRAMBLE">Ped Scramble</button>
+            <button class="btn btn-override" data-phase="ALL_RED_HOLD">All-Red Hold</button>
+            <button class="btn btn-override wide" data-phase="FLASHING_AMBER">Flashing Amber (Maint.)</button>
+          </div>
+          <p class="helper-text">Transitions automatically pass through yellow &amp; all-red clearance intervals.</p>
+        </div>
+
+        <div class="control-section">
+          <label class="section-label">108 Ambulance / Fire Preemption (EVP)</label>
+          <div class="evp-grid">
+            <button class="btn btn-danger" data-evp="N">108 from North</button>
+            <button class="btn btn-danger" data-evp="S">108 from South</button>
+            <button class="btn btn-danger" data-evp="E">108 from East</button>
+            <button class="btn btn-danger" data-evp="W">108 from West</button>
+          </div>
+          <button class="btn btn-ped" id="btn-ped-request">Trigger Pedestrian Crosswalk Request</button>
+        </div>
+
+        <div class="control-section">
+          <label class="section-label">Approach Demand &amp; Sensor Diagnostics</label>
+          <div class="demand-controls" id="demand-controls"></div>
+        </div>
+      </section>
+    </aside>
+  </main>
+
+  <section class="panel log-panel">
+    <div class="panel-header">
+      <h2>Control &amp; Telemetry Audit Log</h2>
+      <div class="log-filters">
+        <button class="btn btn-sm active" id="btn-log-all">All Intersections</button>
+        <button class="btn btn-sm" id="btn-log-selected">Selected Only</button>
+      </div>
+    </div>
+    <div class="table-scroll">
+      <table class="audit-table">
+        <thead>
+          <tr>
+            <th>Time</th>
+            <th>Node</th>
+            <th>Actor</th>
+            <th>Event</th>
+            <th>Details</th>
+          </tr>
+        </thead>
+        <tbody id="audit-log-body"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <script src="/static/js/app.js"></script>
+</body>
+</html>
